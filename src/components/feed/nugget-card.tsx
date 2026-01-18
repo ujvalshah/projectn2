@@ -6,7 +6,7 @@ import { Heart, Bookmark, ExternalLink, Play, FolderPlus } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { cn, formatRelativeTime, getInitials } from '@/lib/utils';
+import { cn, formatRelativeTime, getInitials, getHostname } from '@/lib/utils';
 import { useToggleLike, useToggleBookmark } from '@/hooks/use-interactions';
 import { AddToCollectionDialog } from '@/components/collection';
 import type { FeedPost, MediaItem } from '@/lib/types';
@@ -105,7 +105,7 @@ export function NuggetCard({ post, onOpenDetail }: NuggetCardProps) {
         )}
 
         {/* Source URL */}
-        {post.primaryUrl && (
+        {post.primaryUrl && getHostname(post.primaryUrl) && (
           <a
             href={post.primaryUrl}
             target="_blank"
@@ -114,7 +114,7 @@ export function NuggetCard({ post, onOpenDetail }: NuggetCardProps) {
             className="flex items-center gap-1 text-xs text-brand-primary hover:underline mb-3 truncate"
           >
             <ExternalLink className="h-3 w-3 flex-shrink-0" />
-            <span className="truncate">{new URL(post.primaryUrl).hostname}</span>
+            <span className="truncate">{getHostname(post.primaryUrl) ?? 'Link'}</span>
           </a>
         )}
 

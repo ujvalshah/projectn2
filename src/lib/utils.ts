@@ -122,6 +122,20 @@ export function isExternalUrl(url: string): boolean {
   }
 }
 
+/**
+ * Safely extracts hostname from a URL string.
+ * Returns null if URL is invalid or cannot be parsed.
+ */
+export function getHostname(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return parsed.hostname;
+  } catch {
+    return null;
+  }
+}
+
 // ============================================================================
 // NUMBER UTILITIES
 // ============================================================================

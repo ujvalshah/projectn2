@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { YouTubeEmbed, TweetEmbed, LinkPreview, ImageGallery } from '@/components/media';
-import { cn, formatRelativeTime, getInitials } from '@/lib/utils';
+import { cn, formatRelativeTime, getInitials, getHostname } from '@/lib/utils';
 import { useToggleLike, useToggleBookmark } from '@/hooks/use-interactions';
 import type { FeedPost, MediaMetadata, ImageMediaItem } from '@/lib/types';
 
@@ -111,7 +111,7 @@ export function PostDetailDrawer({ post, open, onOpenChange }: PostDetailDrawerP
             )}
 
             {/* Source URL */}
-            {post.primaryUrl && (
+            {post.primaryUrl && getHostname(post.primaryUrl) && (
               <a
                 href={post.primaryUrl}
                 target="_blank"
@@ -121,7 +121,7 @@ export function PostDetailDrawer({ post, open, onOpenChange }: PostDetailDrawerP
                 <ExternalLink className="h-4 w-4 text-brand-primary flex-shrink-0" />
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-brand-primary truncate">
-                    {new URL(post.primaryUrl).hostname}
+                    {getHostname(post.primaryUrl) ?? 'Link'}
                   </p>
                   <p className="text-xs text-muted-foreground truncate">
                     {post.primaryUrl}

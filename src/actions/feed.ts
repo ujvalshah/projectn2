@@ -15,11 +15,23 @@ export type FeedResponse = {
 
 export async function getFeed(cursor?: string): Promise<FeedResponse> {
   const user = await getUser();
-  const cursorDate = cursor ? new Date(cursor) : null;
+  
+  // Cursor can be hot_score (for trending) or createdAt (for recent)
+  // For hot_score sorting, cursor is the hot_score value
+  const cursorHotScore = cursor && !isNaN(parseFloat(cursor)) ? parseFloat(cursor) : null;
 
-  const conditions = [isNull(schema.posts.deletedAt)];
-  if (cursorDate) {
-    conditions.push(lt(schema.posts.createdAt, cursorDate));
+  // Base conditions: public visibility, published status, not deleted
+  const conditions = [
+    eq(schema.posts.visibility, 'public'),
+    eq(schema.posts.status, 'published'),
+    isNull(schema.posts.deletedAt),
+  ];
+
+  // For cursor pagination with hot_score, filter by posts with lower hot_score
+  if (cursorHotScore !== null) {
+    conditions.push(
+      sql`COALESCE(${schema.postStats.hotScore}, (${schema.postStats.likesCount} + 1) / POWER(EXTRACT(EPOCH FROM (now() - ${schema.posts.createdAt}))/3600 + 2, 1.8)) < ${cursorHotScore}`
+    );
   }
 
   const postsWithRelations = await db
@@ -52,14 +64,30 @@ export async function getFeed(cursor?: string): Promise<FeedResponse> {
     .innerJoin(schema.users, eq(schema.posts.userId, schema.users.id))
     .leftJoin(schema.postStats, eq(schema.posts.id, schema.postStats.postId))
     .where(and(...conditions))
-    .orderBy(desc(schema.posts.createdAt))
+    // Sort by hot_score DESC with fallback calculation (per spec Section 4.A)
+    .orderBy(
+      sql`COALESCE(${schema.postStats.hotScore}, (${schema.postStats.likesCount} + 1) / POWER(EXTRACT(EPOCH FROM (now() - ${schema.posts.createdAt}))/3600 + 2, 1.8)) DESC`
+    )
     .limit(FEED_PAGE_SIZE + 1);
 
   const hasMore = postsWithRelations.length > FEED_PAGE_SIZE;
   const posts = hasMore ? postsWithRelations.slice(0, -1) : postsWithRelations;
 
+  // Calculate hot_score for cursor pagination (use calculated value if hotScore is null)
   const nextCursor = hasMore && posts.length > 0
-    ? posts[posts.length - 1].createdAt.toISOString()
+    ? (() => {
+        const lastPost = posts[posts.length - 1];
+        const lastHotScore = lastPost.stats?.hotScore ?? 0;
+        
+        // If hotScore is 0 or null, calculate it on-the-fly
+        if (lastHotScore === 0) {
+          const hoursSinceCreation = (Date.now() - lastPost.createdAt.getTime()) / (1000 * 60 * 60);
+          const calculatedScore = (lastPost.stats?.likesCount ?? 0 + 1) / Math.pow(hoursSinceCreation + 2, 1.8);
+          return calculatedScore.toString();
+        }
+        
+        return lastHotScore.toString();
+      })()
     : null;
 
   // Get tags for all posts in a single query

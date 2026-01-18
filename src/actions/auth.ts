@@ -24,19 +24,48 @@ export async function signUp(formData: FormData): Promise<ActionResult> {
     // Validate input
     const validated = signUpSchema.parse(data);
 
-    const { error } = await supabase.auth.signUp({
+    // Check if APP_URL is set (important for email redirects)
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+    if (!appUrl) {
+      console.warn(
+        '⚠️ NEXT_PUBLIC_APP_URL is not set. Email confirmation links may not work correctly.'
+      );
+    }
+
+    const { data: signUpData, error } = await supabase.auth.signUp({
       email: validated.email,
       password: validated.password,
       options: {
         data: {
           username: validated.username,
         },
-        emailRedirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/auth/callback`,
+        emailRedirectTo: appUrl ? `${appUrl}/auth/callback` : undefined,
       },
     });
 
     if (error) {
+      // Provide more helpful error messages
+      if (error.message.includes('email')) {
+        throw new Error(
+          `Email error: ${error.message}. Please check your email address and try again.`
+        );
+      }
+      if (error.message.includes('password')) {
+        throw new Error(
+          `Password error: ${error.message}. Please ensure your password meets the requirements.`
+        );
+      }
       throw new Error(error.message);
+    }
+
+    // Log success for debugging
+    if (signUpData.user) {
+      console.log('✅ User created:', signUpData.user.email);
+      if (!signUpData.user.email_confirmed_at) {
+        console.log(
+          'ℹ️ Email confirmation required. Check Supabase Dashboard if email not received.'
+        );
+      }
     }
 
     return undefined;

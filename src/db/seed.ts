@@ -217,7 +217,7 @@ async function seedUsers() {
 
   for (const userData of USERS) {
     const userId = crypto.randomUUID();
-    const slug = await generateSlug(userData.username);
+    const slug = generateSlug(userData.username);
 
     const [user] = await db.insert(schema.users).values({
       id: userId,
@@ -329,10 +329,8 @@ async function seedPosts(users: typeof schema.users.$inferSelect[], tags: typeof
       }).onConflictDoNothing();
     }
 
-    // Update user posts count
-    await db.update(schema.userStats)
-      .set({ postsCount: users.filter(u => u.id === user.id).length })
-      .where(eq(schema.userStats.userId, user.id));
+    // Note: posts_count is automatically incremented by handle_new_post trigger
+    // No need to manually update it here (the trigger handles it correctly)
 
     createdPosts.push(post);
   }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { getFeed, type FeedResponse } from '@/actions/feed';
 import { NuggetCard, NuggetCardSkeleton } from './nugget-card';
@@ -55,7 +55,18 @@ export function FeedContainer() {
     return () => observer.disconnect();
   }, [handleObserver]);
 
-  const allPosts = data?.pages.flatMap((page) => page.posts) ?? [];
+  // Deduplicate posts by ID to prevent React key conflicts
+  const allPosts = useMemo(() => {
+    const posts = data?.pages.flatMap((page) => page.posts) ?? [];
+    const seen = new Set<string>();
+    return posts.filter((post) => {
+      if (seen.has(post.id)) {
+        return false;
+      }
+      seen.add(post.id);
+      return true;
+    });
+  }, [data?.pages]);
 
   if (isLoading) {
     return <FeedSkeleton />;

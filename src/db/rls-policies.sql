@@ -533,23 +533,46 @@ CREATE INDEX IF NOT EXISTS idx_tags_name_trgm ON tags USING gin(name gin_trgm_op
 CREATE INDEX IF NOT EXISTS idx_posts_title_trgm ON posts USING gin(title gin_trgm_ops);
 
 -- Create GIN index for full-text search on posts
-ALTER TABLE posts ADD COLUMN IF NOT EXISTS fts_vector tsvector;
-
-CREATE OR REPLACE FUNCTION posts_fts_update() RETURNS trigger AS $$
+-- Note: schema.ts defines search_vector as text, but we need tsvector for full-text search
+-- Convert the text column to tsvector type if it exists as text
+DO $$ 
 BEGIN
-  NEW.fts_vector :=
+  -- If search_vector exists as text, drop it and recreate as tsvector
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns 
+    WHERE table_name = 'posts' 
+    AND column_name = 'search_vector' 
+    AND data_type = 'text'
+  ) THEN
+    ALTER TABLE posts DROP COLUMN IF EXISTS search_vector;
+  END IF;
+  
+  -- Create as tsvector type (required for full-text search)
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns 
+    WHERE table_name = 'posts' 
+    AND column_name = 'search_vector' 
+    AND udt_name = 'tsvector'
+  ) THEN
+    ALTER TABLE posts ADD COLUMN search_vector tsvector;
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION posts_search_vector_update() RETURNS trigger AS $$
+BEGIN
+  NEW.search_vector :=
     setweight(to_tsvector('english', coalesce(NEW.title, '')), 'A') ||
     setweight(to_tsvector('english', coalesce(NEW.content_text, '')), 'B');
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS posts_fts_trigger ON posts;
-CREATE TRIGGER posts_fts_trigger
+DROP TRIGGER IF EXISTS posts_search_vector_trigger ON posts;
+CREATE TRIGGER posts_search_vector_trigger
   BEFORE INSERT OR UPDATE ON posts
-  FOR EACH ROW EXECUTE FUNCTION posts_fts_update();
+  FOR EACH ROW EXECUTE FUNCTION posts_search_vector_update();
 
-CREATE INDEX IF NOT EXISTS idx_posts_fts ON posts USING gin(fts_vector);
+CREATE INDEX IF NOT EXISTS idx_posts_search_vector ON posts USING gin(search_vector);
 
 -- ============================================================================
 -- Storage Bucket Setup (run this separately if needed)
@@ -562,8 +585,39 @@ CREATE INDEX IF NOT EXISTS idx_posts_fts ON posts USING gin(fts_vector);
 -- ON CONFLICT (id) DO NOTHING;
 
 -- ============================================================================
+-- Additional Indexes (per spec Section 3.G)
+-- ============================================================================
+
+-- Posts table indexes (missing from schema.ts)
+CREATE INDEX IF NOT EXISTS idx_posts_visibility ON posts(visibility) WHERE visibility = 'public';
+CREATE INDEX IF NOT EXISTS idx_posts_status ON posts(status) WHERE status = 'published';
+
+-- User stats indexes
+CREATE INDEX IF NOT EXISTS idx_user_stats_reputation ON user_stats(reputation_score DESC);
+
+-- Post tags indexes (already in schema, but ensure they exist)
+CREATE INDEX IF NOT EXISTS idx_post_tags_post_id ON post_tags(post_id);
+CREATE INDEX IF NOT EXISTS idx_post_tags_tag_id ON post_tags(tag_id);
+
+-- Community posts indexes (missing partial index)
+CREATE INDEX IF NOT EXISTS idx_community_posts_status ON community_posts(status) WHERE status = 'approved';
+
+-- Bookmarks indexes (ensure all exist)
+CREATE INDEX IF NOT EXISTS idx_bookmark_folders_user_id ON bookmark_folders(user_id);
+
+-- Users indexes (missing from schema)
+CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+CREATE INDEX IF NOT EXISTS idx_users_deleted_at ON users(deleted_at) WHERE deleted_at IS NULL;
+
+-- ============================================================================
 -- DONE!
 -- ============================================================================
 
 -- Verify tables have RLS enabled:
 -- SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname = 'public';
+
+-- Verify triggers exist:
+-- SELECT tgname, tgrelid::regclass FROM pg_trigger WHERE tgname LIKE 'handle_%' OR tgname LIKE 'posts_%' OR tgname LIKE 'on_%';
+
+-- Verify indexes exist:
+-- SELECT indexname, tablename FROM pg_indexes WHERE schemaname = 'public' AND indexname LIKE 'idx_%' ORDER BY tablename, indexname;

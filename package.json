@@ -3,10 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -p 3001",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "clean": "node -e \"const fs=require('fs');const path=require('path');const lock=path.join('.next','dev','lock');if(fs.existsSync(lock))fs.unlinkSync(lock);console.log('Cleanup complete');\"",
+    "dev:clean": "npm run clean && npm run dev",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
     "db:migrate": "drizzle-kit migrate",

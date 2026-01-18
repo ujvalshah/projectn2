@@ -51,16 +51,28 @@ export default function SignUpPage() {
             account.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">
-            Didn&apos;t receive the email?{' '}
-            <button
+        <CardContent className="space-y-4">
+          <div className="rounded-lg border bg-muted/50 p-4">
+            <p className="text-sm font-medium mb-2">Didn&apos;t receive the email?</p>
+            <ul className="text-xs text-muted-foreground space-y-1 list-disc list-inside">
+              <li>Check your spam/junk folder</li>
+              <li>Wait a few minutes - emails can be delayed</li>
+              <li>Verify the email address you entered is correct</li>
+              <li>Check Supabase Dashboard if you have access (for development)</li>
+            </ul>
+          </div>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
               onClick={() => setIsSuccess(false)}
-              className="font-medium text-foreground hover:underline"
+              className="flex-1"
             >
               Try again
-            </button>
-          </p>
+            </Button>
+            <Button variant="outline" asChild className="flex-1">
+              <Link href="/login">Go to login</Link>
+            </Button>
+          </div>
         </CardContent>
       </Card>
     );
